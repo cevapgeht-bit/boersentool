@@ -1,0 +1,39 @@
+name: Börsentool aktualisieren
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  schedule: # Zeiten in UTC. GitHub startet oft einige Minuten später.
+    - cron: '7,37 6-21 * * 1-5' # tagsüber: Zwischenstände und Nachrichten
+    - cron: '52 20,21,22 * * 1-5' # nach Börsenschluss: kompletter Lauf
+    - cron: '23 7 * * 6' # Samstag früh: falls Freitagabend etwas ausgefallen ist
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: seite
+  cancel-in-progress: false
+jobs:
+  aktualisieren:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.seite.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: pages
+        uses: actions/configure-pages@v5
+      - name: Daten holen und verschlüsseln
+        run: node bauen.js
+        env:
+          PASSWORT: ${{ secrets.PASSWORT }}
+          SEITE_URL: ${{ steps.pages.outputs.base_url }}
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: fertig
+      - id: seite
+        uses: actions/deploy-pages@v4
+      - name: Fehler melden
+        run: if [ -f fehler.txt ]; then cat fehler.txt; exit 1; fi
