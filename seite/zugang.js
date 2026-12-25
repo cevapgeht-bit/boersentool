@@ -22,11 +22,14 @@
   // Die Oberfläche fragt wie gewohnt nach kurse.json und Co. und bekommt die entschlüsselte Fassung
   const DATEN = /^(kurse|ohlc|nachrichten|termine|reaktionen|bilanzen|kennzahlen_verlauf)\.json$/;
   window.fetch = async (u, o) => { const m = typeof u === 'string' && DATEN.exec(u); if (!m) return holeNetz(u, o); await bereit; return lies(m[1]); };
-  let live = null; const kennung = () => Object.entries(stand.f).filter(([n]) => n !== 'live' && n !== 'probe').map(x => x[1]).join('');
+  // Neue Fassung der Seite: den Zwischenspeicher umgehen und einmal neu laden
+  const FASSUNG = document.querySelector('meta[name=fassung]')?.content; async function frisch() { if (!FASSUNG || !stand.v || stand.v === FASSUNG) return false; try { if (sessionStorage.getItem('fassung') === stand.v) return false; await holeNetz('./', { cache: 'reload' }); sessionStorage.setItem('fassung', stand.v); } catch { return false; } location.reload(); return true; }
+  let live = null; const kennung = () => (stand.v || '') + Object.entries(stand.f).filter(([n]) => n !== 'live' && n !== 'probe').map(x => x[1]).join('');
   async function sende() { live = await (await lies('live')).json(); melde('live', { t: live.t, q: live.q, eur: live.eur, us: live.us || {}, d: kennung() }); }
   async function pruefe() { await bereit; const alt = stand.t, neu = await holeStand(); if (neu.salz !== stand.salz) { location.reload(); return true; } if (neu.t === alt) return false; stand = neu; await sende(); return true; }
   (async () => {
     for (; ;) { try { stand = await holeStand(); break; } catch { const b = document.getElementById('bartext'); if (b) b.textContent = 'Keine Verbindung. Die Seite versucht es gleich noch einmal.'; await new Promise(r => setTimeout(r, 5000)); } }
+    if (await frisch()) return;
     let k = null; const g = gemerkt(); if (/^[0-9a-f]{64}$/.test(g || '')) { try { k = await passt(unhex(g)); if (!k) merk(null); } catch { } }
     key = k || await frage(); offen(); await sende().catch(() => { });
     setInterval(() => { if (!document.hidden) pruefe().catch(() => { }); }, 120000);

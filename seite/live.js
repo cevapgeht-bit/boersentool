@@ -3,11 +3,11 @@ window.Live = (() => {
   let h = null, stand = { t: 0, q: {} }, letzte = ''; const $ = i => document.getElementById(i), zeit = t => new Date(t * 1000).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
   // Vergleich immer mit dem letzten Schlusskurs vor dem Handelstag. Älteres als der letzte Schlusskurs zählt nicht.
   function of(t) {
-    const q = Direkt.von(t.sym, stand) || stand.q[t.sym]; if (!q || t.own || !t.d.length) return null; const last = t.d.at(-1); if (q[1] < last) return null;
+    const dq = Direkt.von(t.sym, stand), q = dq || stand.q[t.sym]; if (!q || t.own || !t.d.length) return null; const last = t.d.at(-1); if (q[1] < last) return null;
     const ref = q[1] > last ? q[6] || t.c.at(-1) : t.c.at(-2); // q[6]: Schluss des Vortags bei Krypto, die Kursreihe endet am Wochenende früher
     if (!(ref > 0)) return null;
     const alt = Date.now() / 1000 - q[2], heute = new Date().toDateString() === new Date(q[2] * 1000).toDateString();
-    return { p: q[0], d: q[1], ref, o: q[3], h: q[4], l: q[5], when: (heute ? '' : new Date(q[2] * 1000).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' }) + ', ') + zeit(q[2]) + ' Uhr' + (alt > 300 && alt < 1500 ? ', verzögert' : '') };
+    return { p: q[0], d: q[1], ref, o: q[3], h: q[4], l: q[5], when: (heute ? '' : new Date(q[2] * 1000).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' }) + ', ') + (dq && alt < 60 ? 'Live, ' + new Date(q[2] * 1000).toLocaleTimeString('de-DE') : zeit(q[2])) + ' Uhr' + (alt > 300 && alt < 1500 ? ', verzögert' : '') };
   }
   const tippt = () => { const a = document.activeElement; return $('dlg').open || a && $('main').contains(a) && a.matches('input,select,textarea'); };
   function fuss() { const f = document.querySelector('footer'); if (f && !f.dataset.live) { f.dataset.live = 1; f.firstChild.data = f.firstChild.data.replace('Tagesschlusskurse, keine Echtzeit.', 'Kurse werden werktags etwa alle 10 Minuten geholt, am Wochenende stündlich. Außerhalb der Börsenzeiten ändern sie sich nicht. Strategien und Signale rechnen mit Schlusskursen.'); } let e = $('lvst'); if (!e) { e = document.createElement('span'); e.id = 'lvst'; $('bartext').after(e); } const w = new Date(stand.t); e.textContent = !stand.t ? '' : ` Kurse zuletzt geholt ${w.toDateString() === new Date().toDateString() ? 'um' : 'am ' + w.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' }) + ' um'} ${zeit(stand.t / 1000)} Uhr.${App.verbunden() ? '' : ' Gerade keine Verbindung.'}` + Direkt.text(); }

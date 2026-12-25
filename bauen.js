@@ -58,8 +58,11 @@ async function live(alt) {
 
   const salz = v?.salz || crypto.randomBytes(16).toString('hex'), k = v?.k || crypto.pbkdf2Sync(PW, Buffer.from(salz, 'hex'), RUNDEN, 32, 'sha256'), f = {};
   fs.cpSync(path.join(__dirname, 'seite'), Z, { recursive: true }); fs.mkdirSync(path.join(Z, 'daten'));
+  // Fassung der Seite: steht in index.html und stand.json, damit ein Browser mit alten Dateien das merkt
+  const sum = crypto.createHash('sha256'); for (const n of fs.readdirSync(path.join(__dirname, 'seite')).sort()) sum.update(n).update(fs.readFileSync(path.join(__dirname, 'seite', n))); const fassung = sum.digest('hex').slice(0, 10), start = path.join(Z, 'index.html');
+  fs.writeFileSync(start, fs.readFileSync(start, 'utf8').replace(/<script src="([\w-]+\.js)">/g, `<script src="$1?${fassung}">`).replace('<meta name="robots"', `<meta name="fassung" content="${fassung}"><meta name="robots"`));
   const alles = { probe: 'ok', live: JSON.stringify(L), merker: JSON.stringify(merker), ...Object.fromEntries(DATEIEN.filter(n => fs.existsSync(w(n))).map(n => [n, fs.readFileSync(w(n), 'utf8')])) };
   for (const [n, s] of Object.entries(alles)) { const gleich = v?.klar[n] === s; f[n] = gleich ? v.f[n] : crypto.randomBytes(6).toString('hex'); fs.writeFileSync(path.join(Z, 'daten', n + '.bin'), gleich ? v.bin[n] : zu(k, s)); }
-  fs.writeFileSync(path.join(Z, 'stand.json'), JSON.stringify({ t: Date.now(), runden: v?.runden || RUNDEN, salz, f })); fs.writeFileSync(path.join(Z, '.nojekyll'), '');
+  fs.writeFileSync(path.join(Z, 'stand.json'), JSON.stringify({ t: Date.now(), v: fassung, runden: v?.runden || RUNDEN, salz, f })); fs.writeFileSync(path.join(Z, '.nojekyll'), '');
   if (fehler.length) fs.writeFileSync(path.join(__dirname, 'fehler.txt'), 'Nicht geladen, der alte Stand bleibt: ' + fehler.join(', ') + '\n'); console.log('Fertig.', voll ? 'Kompletter Lauf.' : 'Kurzer Lauf.', fehler.length ? 'Fehler: ' + fehler.join(', ') : '');
 })().catch(e => ENDE('Abgebrochen: ' + e.message));

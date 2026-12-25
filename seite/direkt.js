@@ -41,7 +41,7 @@ window.Direkt = (() => {
     if (kw || document.hidden) return; clearTimeout(kuhr); kzeit = Date.now(); const w = kw = new WebSocket('wss://ws.kraken.com/v2');
     w.onopen = () => { kzeit = Date.now(); w.send(JSON.stringify({ method: 'subscribe', params: { channel: 'ticker', symbol: Object.keys(KRYPTO) } })); }; w.onmessage = kEmpfang; w.onclose = () => { if (kw === w) kNochmal(); };
   }
-  const text = () => (kan && navigator.onLine ? ' Krypto live.' : '') + (!lies() ? '' : !verbunden ? ' US-Aktien: Live-Verbindung wird aufgebaut.' : Date.now() - zuletzt < 60000 ? ' US-Aktien live.' : ' US-Aktien: verbunden, gerade kein Handel.');
+  const text = () => (!navigator.onLine ? '' : kan ? ' Krypto live.' : ' Krypto: Verbindung wird aufgebaut.') + (!lies() ? '' : !verbunden ? ' US-Aktien: Live-Verbindung wird aufgebaut.' : Date.now() - zuletzt < 60000 ? ' US-Aktien live.' : ' US-Aktien: verbunden, gerade kein Handel.');
   async function pruefe(key) { const r = await fetch('https://finnhub.io/api/v1/quote?symbol=AAPL&token=' + encodeURIComponent(key), { cache: 'no-store', referrerPolicy: 'no-referrer' }); if (r.status === 401 || r.status === 403) return false; if (!r.ok) throw new Error('HTTP ' + r.status); return (await r.json()).c > 0; }
   let dia = null;
   function dialog() {
