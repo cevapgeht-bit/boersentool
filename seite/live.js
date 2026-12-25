@@ -27,7 +27,7 @@ window.Live = (() => {
   function zeige() { if (!h) return; gezeigt = Date.now(); h.reset(); h.nav(); fuss(); if (h.ui.view === 'markt') { h.MK.tick(); day(); } else if (['depot', 'watchlist'].includes(h.ui.view) && !tippt()) { const y = scrollY; h.show(); fuss(); scrollTo(0, y); } }
   let lauf = 0;
   async function day() {
-    if (!h) return; const t = h.MK.cur(), vor = $('mev'); if (!t || !vor) return; let el = $('mtag'); if (!el) { el = document.createElement('section'); el.id = 'mtag'; vor.before(el); }
+    if (!h) return; LiveChart.zeige(); const t = h.MK.cur(), vor = $('mev'); if (!t || !vor) return; let el = $('mtag'); if (!el) { el = document.createElement('section'); el.id = 'mtag'; vor.before(el); }
     const n = ++lauf, q = of(t); if (!q) { el.innerHTML = ''; return; }
     let a; try { a = await App.ruf('GET', '/api/tag/' + t.sym); } catch { return; } a = Direkt.verlauf(t.sym, a, stand); if (n !== lauf || !document.contains(el)) return; if (a.length < 3) { el.innerHTML = ''; return; }
     const W = Math.max(280, el.parentNode.clientWidth - 32), H = 130, R = 78, v = a.map(x => x[1]).concat(q.ref), lo = Math.min(...v), hi = Math.max(...v), sp = hi - lo || 1, t0 = a[0][0], t1 = a.at(-1)[0], X = s => (s - t0) / (t1 - t0 || 1) * (W - R), Y = p => 8 + (hi - p) / sp * (H - 34), nf = new Intl.NumberFormat('de-DE', { minimumFractionDigits: t.dec || 2, maximumFractionDigits: t.dec || 2 }), up = q.p >= q.ref;
@@ -38,7 +38,7 @@ window.Live = (() => {
   function start(x) {
     h = x; const k = (id, t, f) => { const b = document.createElement('button'); b.id = id; b.className = 't'; b.textContent = t; b.onclick = f; $('bar').firstElementChild.append(b); };
     k('jetzt', 'Aktualisieren', sofort); k('dk', 'Live-Kurse', Direkt.dialog); k('kh', 'Kurs-Helfer', Helfer.dialog); k('zu', 'Sperren', App.sperren);
-    zeige(); if (h.ui.view === 'markt') h.MK.refresh(); Direkt.start(h, direkt); Helfer.start(h); setInterval(fuss, 30000); addEventListener('verbindung', fuss);
+    zeige(); if (h.ui.view === 'markt') h.MK.refresh(); Direkt.start(h, direkt); Helfer.start(h); LiveChart.start(h); setInterval(fuss, 30000); addEventListener('verbindung', fuss);
   }
   App.hoeren('live', neu);
   return { of, start, day };

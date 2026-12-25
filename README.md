@@ -19,6 +19,8 @@ GitHub startet geplante Läufe oft einige Minuten später. Passiert im Projekt 6
 
 ## Live-Kurse
 
+**Live-Chart:** Die Marktansicht zeigt den eingebetteten Chart von TradingView, ohne Anmeldung. Aktien und ETFs kommen von der Börse gettex in Euro. Der Chart läuft in einem abgeschotteten Rahmen. Welcher Titel zu welchem Kürzel gehört, steht in `seite/livechart.js`.
+
 Bitcoin, Ethereum, Solana und XRP kommen in Euro direkt von der Kryptobörse Kraken, solange die Seite offen ist. Dafür braucht es keinen Schlüssel.
 
 US-Aktien (freiwillig): Unter Depot → Daten → „Live-Kurse“ lässt sich ein eigener Schlüssel von finnhub.io eintragen. Dann kommen die Kurse der US-Aktien während des US-Handels direkt, solange die Seite offen ist. Der Schlüssel bleibt in diesem Browser und gehört nicht ins Projekt.
