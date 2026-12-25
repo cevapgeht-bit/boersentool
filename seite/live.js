@@ -10,7 +10,7 @@ window.Live = (() => {
     return { p: q[0], d: q[1], ref, o: q[3], h: q[4], l: q[5], when: (heute ? '' : new Date(q[2] * 1000).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' }) + ', ') + (dq && alt < 60 ? 'Live, ' + new Date(q[2] * 1000).toLocaleTimeString('de-DE') : zeit(q[2])) + ' Uhr' + (alt > 300 && alt < 1500 ? ', verzögert' : '') };
   }
   const tippt = () => { const a = document.activeElement; return $('dlg').open || a && $('main').contains(a) && a.matches('input,select,textarea'); };
-  function fuss() { const f = document.querySelector('footer'); if (f && !f.dataset.live) { f.dataset.live = 1; f.firstChild.data = f.firstChild.data.replace('Tagesschlusskurse, keine Echtzeit.', 'Krypto kommt live. Die übrigen Kurse werden in Abständen geholt, die Uhrzeit steht oben. Außerhalb der Börsenzeiten ändern sie sich nicht. Strategien und Signale rechnen mit Schlusskursen.'); } let e = $('lvst'); if (!e) { e = document.createElement('span'); e.id = 'lvst'; $('bartext').after(e); } const w = new Date(stand.t); e.textContent = !stand.t ? '' : ` Kurse zuletzt geholt ${w.toDateString() === new Date().toDateString() ? 'um' : 'am ' + w.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' }) + ' um'} ${zeit(stand.t / 1000)} Uhr.${App.verbunden() ? '' : ' Gerade keine Verbindung.'}` + Direkt.text(); }
+  function fuss() { const f = document.querySelector('footer'); if (f && !f.dataset.live) { f.dataset.live = 1; f.firstChild.data = f.firstChild.data.replace('Tagesschlusskurse, keine Echtzeit.', 'Krypto kommt live. Die übrigen Kurse werden in Abständen geholt, die Uhrzeit steht oben. Außerhalb der Börsenzeiten ändern sie sich nicht. Strategien und Signale rechnen mit Schlusskursen.'); } let e = $('lvst'); if (!e) { e = document.createElement('span'); e.id = 'lvst'; $('bartext').after(e); } const w = new Date(stand.t); e.textContent = !stand.t ? '' : ` Kurse zuletzt geholt ${w.toDateString() === new Date().toDateString() ? 'um' : 'am ' + w.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' }) + ' um'} ${zeit(stand.t / 1000)} Uhr.${App.verbunden() ? '' : ' Gerade keine Verbindung.'}` + Direkt.text() + Helfer.text(); }
   // Neue Dateien: von selbst laden, wenn dabei keine Eingabe verloren geht, sonst nachfragen
   let datei = '', gefragt = '', will = 0;
   const unberuehrt = () => !tippt() && ['markt', 'news', 'termine', 'signale'].includes(h.ui.view) && ![...$('main').querySelectorAll('input,textarea')].some(i => i.type !== 'checkbox' && i.type !== 'radio' && i.value !== i.defaultValue);
@@ -18,7 +18,7 @@ window.Live = (() => {
   let wach = 0; document.addEventListener('visibilitychange', () => { if (!document.hidden) wach = Date.now(); });
   async function sofort() {
     const b = $('jetzt'); b.disabled = true; b.textContent = 'Wird geprüft …';
-    try { will = Date.now(); const neuer = await App.pruefe(true); h.toast(neuer ? 'Neue Kurse sind da.' : `Neuester Stand von ${zeit(stand.t / 1000)} Uhr. Neuere gibt es gerade nicht.`); } catch { h.toast('Keine Verbindung. Ist das Internet an?'); } finally { b.disabled = false; b.textContent = 'Aktualisieren'; }
+    try { will = Date.now(); const [neuer, da] = await Promise.all([App.pruefe(true), Helfer.hole()]); h.toast(da ? 'Die Kurse sind jetzt aktuell.' : neuer ? 'Neue Kurse sind da.' : `Neuester Stand von ${zeit(stand.t / 1000)} Uhr. Neuere gibt es gerade nicht.`); } catch { h.toast('Keine Verbindung. Ist das Internet an?'); } finally { b.disabled = false; b.textContent = 'Aktualisieren'; }
   }
   let gezeigt = 0;
   function neu(x) { stand = x; Direkt.setze(x); pruefen(x.d); zeige(); }
@@ -37,8 +37,8 @@ window.Live = (() => {
   }
   function start(x) {
     h = x; const k = (id, t, f) => { const b = document.createElement('button'); b.id = id; b.className = 't'; b.textContent = t; b.onclick = f; $('bar').firstElementChild.append(b); };
-    k('jetzt', 'Aktualisieren', sofort); k('dk', 'Live-Kurse', Direkt.dialog); k('zu', 'Sperren', App.sperren);
-    zeige(); if (h.ui.view === 'markt') h.MK.refresh(); Direkt.start(h, direkt); setInterval(fuss, 30000); addEventListener('verbindung', fuss);
+    k('jetzt', 'Aktualisieren', sofort); k('dk', 'Live-Kurse', Direkt.dialog); k('kh', 'Kurs-Helfer', Helfer.dialog); k('zu', 'Sperren', App.sperren);
+    zeige(); if (h.ui.view === 'markt') h.MK.refresh(); Direkt.start(h, direkt); Helfer.start(h); setInterval(fuss, 30000); addEventListener('verbindung', fuss);
   }
   App.hoeren('live', neu);
   return { of, start, day };

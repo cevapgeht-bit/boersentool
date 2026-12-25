@@ -23,6 +23,10 @@ Bitcoin, Ethereum, Solana und XRP kommen in Euro direkt von der Kryptobörse Kra
 
 US-Aktien (freiwillig): Unter Depot → Daten → „Live-Kurse“ lässt sich ein eigener Schlüssel von finnhub.io eintragen. Dann kommen die Kurse der US-Aktien während des US-Handels direkt, solange die Seite offen ist. Der Schlüssel bleibt in diesem Browser und gehört nicht ins Projekt.
 
+## Kurs-Helfer (freiwillig)
+
+Unter Depot → Daten → „Kurs-Helfer“ lässt sich ein kleines eigenes Programm bei Cloudflare einrichten (Ordner `helfer`). Es holt jede Minute Kurse, solange die Seite offen ist. Schlüssel und Adresse bleiben in diesem Browser und bei Cloudflare, nicht im Projekt.
+
 ## Gut zu wissen
 - Eigene Einträge liegen nur auf dem Gerät. Unter „Daten“ lässt sich eine Sicherung speichern und wieder einspielen.
 - Neues Passwort: das Secret ändern und den Ablauf neu starten.

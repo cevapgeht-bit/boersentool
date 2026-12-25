@@ -4,7 +4,7 @@ const fs = require('fs'), path = require('path'), crypto = require('crypto'), zl
 const PW = (process.env.PASSWORT || '').trim().normalize('NFC'), ALT = (process.env.SEITE_URL || '').replace(/\/?$/, '/'), YAHOO = process.env.KURSQUELLE || 'https://query1.finance.yahoo.com', NUR = process.env.OHNE_LADEN === '1';
 const ENDE = t => { console.error(t); process.exit(1); };
 if (PW.length < 14) ENDE('Es fehlt noch das Passwort: Settings, dann „Secrets and variables“, „Actions“, „New repository secret“. Name PASSWORT, mindestens 14 Zeichen.');
-const RUNDEN = 600000, W = path.join(__dirname, 'werk'), Z = path.join(__dirname, 'fertig'), DATEIEN = ['kurse', 'ohlc', 'nachrichten', 'termine', 'reaktionen', 'bilanzen', 'kennzahlen_verlauf', 'signale_stand'];
+const Rechne = require('./seite/rechne.js'), RUNDEN = 600000, W = path.join(__dirname, 'werk'), Z = path.join(__dirname, 'fertig'), DATEIEN = ['kurse', 'ohlc', 'nachrichten', 'termine', 'reaktionen', 'bilanzen', 'kennzahlen_verlauf', 'signale_stand'];
 const w = f => path.join(W, f + '.json'), lies = f => { try { return JSON.parse(fs.readFileSync(w(f), 'utf8')); } catch { return null; } };
 const berlin = (d = new Date()) => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', weekday: 'short', hourCycle: 'h23' }).formatToParts(d).map(x => [x.type, x.value])); return { tag: `${p.year}-${p.month}-${p.day}`, min: +p.hour * 60 + +p.minute, wt: !['Sat', 'Sun'].includes(p.weekday) }; };
 const zu = (k, s) => { const iv = crypto.randomBytes(12), c = crypto.createCipheriv('aes-256-gcm', k, iv), a = Buffer.concat([c.update(zlib.gzipSync(s, { level: 9 })), c.final()]); return Buffer.concat([iv, a, c.getAuthTag()]); };
@@ -25,18 +25,11 @@ async function vorher() {
 
 // Zwischenstände: gleiche Rechnung wie in der App
 async function live(alt) {
-  const L = /L = '''([\s\S]*?)'''/.exec(fs.readFileSync(path.join(W, 'kurse_laden.py'), 'utf8'))[1].split('\n').map(l => l.split('|')).map(([y, sym, , cat]) => ({ y, sym, cat })), R = {}, teile = [], runde = (x, n) => +x.toFixed(n); for (let i = 0; i < L.length; i += 20) teile.push(L.slice(i, i + 20));
+  const L = /L = '''([\s\S]*?)'''/.exec(fs.readFileSync(path.join(W, 'kurse_laden.py'), 'utf8'))[1].split('\n').map(l => l.split('|')).map(([y, sym, , cat]) => ({ y, sym, cat })), R = {}, teile = []; for (let i = 0; i < L.length; i += 20) teile.push(L.slice(i, i + 20));
   const res = await Promise.allSettled(teile.map(async p => { const u = `${YAHOO}/v7/finance/spark?interval=5m&range=1d&symbols=${encodeURIComponent(p.map(x => x.y).join(','))}`; for (let i = 0; ; i++) { try { const r = await fetch(u, { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(15000) }); if (!r.ok) throw new Error('HTTP ' + r.status); for (const x of (await r.json()).spark.result || []) R[x.symbol] = x.response?.[0]; return; } catch (e) { if (i === 2) throw e; await new Promise(r => setTimeout(r, 2000 * (i + 1))); } } }));
   const bad = res.filter(x => x.status === 'rejected'); if (bad.length === teile.length) throw bad[0].reason;
-  const eur = R['EURUSD=X']?.meta.regularMarketPrice || alt?.eur, q = { ...alt?.q }, tag = { ...alt?.tag };
-  for (const { y, sym, cat } of L) {
-    const r = R[y], m = r?.meta; if (!(m?.regularMarketPrice > 0) || !m.regularMarketTime) continue;
-    const euro = ['Aktien', 'ETFs'].includes(cat), usd = m.currency === 'USD' && euro; if (usd && !eur || euro && !['EUR', 'USD'].includes(m.currency)) continue;
-    const f = usd ? eur : 1, n = m.regularMarketPrice / f < 10 ? 4 : 2, c = r.indicators?.quote?.[0]?.close || [], z = (r.timestamp || []).map((t, i) => [t, c[i]]).filter(a => a[1] > 0), p = m.regularMarketPrice, d = new Date((m.regularMarketTime + (m.gmtoffset || 0)) * 1000).toISOString().slice(0, 10);
-    const h = Math.max(p, m.regularMarketDayHigh || p), l = Math.min(p, m.regularMarketDayLow || p), o = Math.min(h, Math.max(l, z[0]?.[1] || p));
-    q[sym] = [runde(p / f, n), d, m.regularMarketTime, runde(o / f, n), runde(h / f, n), runde(l / f, n)]; if (cat === 'Krypto' && m.chartPreviousClose > 0) q[sym].push(runde(m.chartPreviousClose, n)); tag[sym] = z.map(([t, v]) => [t, runde(v / f, n)]);
-  }
-  return { t: Date.now(), eur, q, tag, us: Object.fromEntries(L.filter(x => x.cat === 'Aktien' && /^[A-Z-]+$/.test(x.y)).map(x => [x.sym, x.y.replace('-', '.')])) };
+  const titel = L.map(x => [x.y, x.sym, x.cat]);
+  return { ...Rechne.stand(titel, R, alt), titel, us: Object.fromEntries(L.filter(x => x.cat === 'Aktien' && /^[A-Z-]+$/.test(x.y)).map(x => [x.sym, x.y.replace('-', '.')])) };
 }
 
 (async () => {

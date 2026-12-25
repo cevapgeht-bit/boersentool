@@ -25,7 +25,9 @@
   // Neue Fassung der Seite: den Zwischenspeicher umgehen und einmal neu laden
   const FASSUNG = document.querySelector('meta[name=fassung]')?.content; async function frisch() { if (!FASSUNG || !stand.v || stand.v === FASSUNG) return false; try { if (sessionStorage.getItem('fassung') === stand.v) return false; await holeNetz('./', { cache: 'reload' }); sessionStorage.setItem('fassung', stand.v); } catch { return false; } location.reload(); return true; }
   let live = null; const kennung = () => (stand.v || '') + Object.entries(stand.f).filter(([n]) => n !== 'live' && n !== 'probe').map(x => x[1]).join('');
-  async function sende() { live = await (await lies('live')).json(); melde('live', { t: live.t, q: live.q, eur: live.eur, us: live.us || {}, d: kennung() }); }
+  const sag = () => melde('live', { t: live.t, q: live.q, eur: live.eur, us: live.us || {}, d: kennung() });
+  async function sende() { live = Rechne.misch(await (await lies('live')).json(), live); sag(); } // Kurse vom Helfer können neuer sein als die Datei
+  function ergaenze(R, kurz) { if (!live) return; live = Rechne.misch(live, Rechne.stand(live.titel || [], R, live, kurz)); sag(); }
   async function pruefe() { await bereit; const alt = stand.t, neu = await holeStand(); if (neu.salz !== stand.salz) { location.reload(); return true; } if (neu.t === alt) return false; stand = neu; await sende(); return true; }
   (async () => {
     for (; ;) { try { stand = await holeStand(); break; } catch { const b = document.getElementById('bartext'); if (b) b.textContent = 'Keine Verbindung. Die Seite versucht es gleich noch einmal.'; await new Promise(r => setTimeout(r, 5000)); } }
@@ -37,5 +39,5 @@
   })();
   const laden = { async save({ filename, data }) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data])); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); } };
   window.claude = { use: async n => n === 'downloads' ? laden : null }; // Einträge speichert die Oberfläche dann in diesem Browser
-  window.App = { hoeren: (a, f) => ohren.push([a, f]), verbunden: () => online, pruefe, sperren: () => { merk(null); location.reload(); }, ruf: async (m, p) => live?.tag[p.replace('/api/tag/', '')] || [] };
+  window.App = { titel: () => live?.titel || [], ergaenze, hoeren: (a, f) => ohren.push([a, f]), verbunden: () => online, pruefe, sperren: () => { merk(null); location.reload(); }, ruf: async (m, p) => live?.tag[p.replace('/api/tag/', '')] || [] };
 }

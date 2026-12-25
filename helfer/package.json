@@ -1,0 +1,11 @@
+{
+  "name": "kurs-helfer",
+  "private": true,
+  "type": "module",
+  "scripts": { "deploy": "wrangler deploy" },
+  "devDependencies": { "wrangler": "^4.0.0" },
+  "cloudflare": { "bindings": {
+    "SCHLUESSEL": { "description": "Den Schlüssel einfügen, den dein Börsentool unter Depot, Daten, **Kurs-Helfer** anzeigt." },
+    "SEITE": { "description": "Adresse deiner Seite. So lassen, wie es ist." }
+  } }
+}
