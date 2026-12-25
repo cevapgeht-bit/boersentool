@@ -23,7 +23,7 @@
   const DATEN = /^(kurse|ohlc|nachrichten|termine|reaktionen|bilanzen|kennzahlen_verlauf)\.json$/;
   window.fetch = async (u, o) => { const m = typeof u === 'string' && DATEN.exec(u); if (!m) return holeNetz(u, o); await bereit; return lies(m[1]); };
   let live = null; const kennung = () => Object.entries(stand.f).filter(([n]) => n !== 'live' && n !== 'probe').map(x => x[1]).join('');
-  async function sende() { live = await (await lies('live')).json(); melde('live', { t: live.t, q: live.q, d: kennung() }); }
+  async function sende() { live = await (await lies('live')).json(); melde('live', { t: live.t, q: live.q, eur: live.eur, us: live.us || {}, d: kennung() }); }
   async function pruefe() { await bereit; const alt = stand.t, neu = await holeStand(); if (neu.salz !== stand.salz) { location.reload(); return true; } if (neu.t === alt) return false; stand = neu; await sende(); return true; }
   (async () => {
     for (; ;) { try { stand = await holeStand(); break; } catch { const b = document.getElementById('bartext'); if (b) b.textContent = 'Keine Verbindung. Die Seite versucht es gleich noch einmal.'; await new Promise(r => setTimeout(r, 5000)); } }

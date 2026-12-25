@@ -36,7 +36,7 @@ async function live(alt) {
     const h = Math.max(p, m.regularMarketDayHigh || p), l = Math.min(p, m.regularMarketDayLow || p), o = Math.min(h, Math.max(l, z[0]?.[1] || p));
     q[sym] = [runde(p / f, n), d, m.regularMarketTime, runde(o / f, n), runde(h / f, n), runde(l / f, n)]; tag[sym] = z.map(([t, v]) => [t, runde(v / f, n)]);
   }
-  return { t: Date.now(), eur, q, tag };
+  return { t: Date.now(), eur, q, tag, us: Object.fromEntries(L.filter(x => x.cat === 'Aktien' && /^[A-Z-]+$/.test(x.y)).map(x => [x.sym, x.y.replace('-', '.')])) };
 }
 
 (async () => {
