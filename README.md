@@ -11,7 +11,8 @@ GitHub holt die Daten mehrmals am Tag, verschlüsselt sie mit einem Passwort und
 4. **iPad:** Adresse in Safari öffnen, „Teilen“, „Zum Home-Bildschirm“.
 
 ## Was läuft wann
-- Zwischenstände der Kurse und Nachrichten: werktags etwa alle 30 Minuten
+- Zwischenstände der Kurse: werktags etwa alle 10 Minuten, am Wochenende stündlich
+- Nachrichten: etwa alle 30 Minuten, nachts nicht
 - Schlusskurse, Termine, Signale: werktags am späten Abend
 
 GitHub startet geplante Läufe oft einige Minuten später. Passiert im Projekt 60 Tage lang nichts, schaltet GitHub sie ab. Dann unter Actions wieder einschalten.

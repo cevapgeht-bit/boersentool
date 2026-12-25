@@ -4,9 +4,9 @@ on:
   push:
     branches: [main]
   schedule: # Zeiten in UTC. GitHub startet oft einige Minuten später.
-    - cron: '7,37 6-21 * * 1-5' # tagsüber: Zwischenstände und Nachrichten
+    - cron: '3-59/10 5-21 * * 1-5' # werktags alle 10 Minuten: Zwischenstände, Nachrichten alle 30 Minuten
     - cron: '52 20,21,22 * * 1-5' # nach Börsenschluss: kompletter Lauf
-    - cron: '23 7 * * 6' # Samstag früh: falls Freitagabend etwas ausgefallen ist
+    - cron: '23 6-21 * * 0,6' # am Wochenende stündlich: Kryptowährungen und Nachrichten
 permissions:
   contents: read
   pages: write

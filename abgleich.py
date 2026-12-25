@@ -24,7 +24,7 @@ a, b = s.index('  // ---------- Mitteilungen'), s.index('  function start(x)'); 
 a, b = s.index('  async function sofort()'), s.index('  function neu(x)')
 s = s[:a] + """  async function sofort() {
     const b = $('jetzt'); b.disabled = true; b.textContent = 'Wird geprüft …';
-    try { will = Date.now(); const neuer = await App.pruefe(true); h.toast(neuer ? 'Neue Kurse sind da.' : 'Das ist schon der neueste Stand.'); } catch { h.toast('Keine Verbindung. Ist das Internet an?'); } finally { b.disabled = false; b.textContent = 'Aktualisieren'; }
+    try { will = Date.now(); const neuer = await App.pruefe(true); h.toast(neuer ? 'Neue Kurse sind da.' : `Neuester Stand von ${zeit(stand.t / 1000)} Uhr. Neue Daten kommen werktags etwa alle 10 Minuten.`); } catch { h.toast('Keine Verbindung. Ist das Internet an?'); } finally { b.disabled = false; b.textContent = 'Aktualisieren'; }
   }
 """ + s[b:]
 a, b = s.index('  function start(x)'), s.index('  App.hoeren(\'live\', neu);')
@@ -38,7 +38,7 @@ s = s[:a] + """  function start(x) {
 })();
 """
 s = ersetze(s, ('// Live-Kurse, Tagesverlauf und Mitteilungen. Nur in der eigenständigen App.', '// Zwischenstände der Kurse und Tagesverlauf für die Fassung auf GitHub.'),
-    ("Kurse werden laufend geholt, je nach Börse bis zu 15 Minuten verzögert.", "Kurse werden an Handelstagen etwa jede halbe Stunde geholt."), (" && !meld?.open", ""), (", meld = null", ""),
+    ("Kurse werden laufend geholt, je nach Börse bis zu 15 Minuten verzögert.", "Kurse werden werktags etwa alle 10 Minuten geholt, am Wochenende stündlich. Außerhalb der Börsenzeiten ändern sie sich nicht."), (" && !meld?.open", ""), (", meld = null", ""),
     ("Neue Dateien auf dem Computer:", "Neue Dateien:"))
 a, b = s.index("e.textContent = !App.verbunden()"), s.index(" }\n", s.index("e.textContent = !App.verbunden()"))
 s = s[:a] + "const w = new Date(stand.t); e.textContent = !stand.t ? '' : ` Kurse zuletzt geholt ${w.toDateString() === new Date().toDateString() ? 'um' : 'am ' + w.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' }) + ' um'} ${zeit(stand.t / 1000)} Uhr.${App.verbunden() ? '' : ' Gerade keine Verbindung.'}`;" + s[b:]
