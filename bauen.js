@@ -34,7 +34,7 @@ async function live(alt) {
     const euro = ['Aktien', 'ETFs'].includes(cat), usd = m.currency === 'USD' && euro; if (usd && !eur || euro && !['EUR', 'USD'].includes(m.currency)) continue;
     const f = usd ? eur : 1, n = m.regularMarketPrice / f < 10 ? 4 : 2, c = r.indicators?.quote?.[0]?.close || [], z = (r.timestamp || []).map((t, i) => [t, c[i]]).filter(a => a[1] > 0), p = m.regularMarketPrice, d = new Date((m.regularMarketTime + (m.gmtoffset || 0)) * 1000).toISOString().slice(0, 10);
     const h = Math.max(p, m.regularMarketDayHigh || p), l = Math.min(p, m.regularMarketDayLow || p), o = Math.min(h, Math.max(l, z[0]?.[1] || p));
-    q[sym] = [runde(p / f, n), d, m.regularMarketTime, runde(o / f, n), runde(h / f, n), runde(l / f, n)]; tag[sym] = z.map(([t, v]) => [t, runde(v / f, n)]);
+    q[sym] = [runde(p / f, n), d, m.regularMarketTime, runde(o / f, n), runde(h / f, n), runde(l / f, n)]; if (cat === 'Krypto' && m.chartPreviousClose > 0) q[sym].push(runde(m.chartPreviousClose, n)); tag[sym] = z.map(([t, v]) => [t, runde(v / f, n)]);
   }
   return { t: Date.now(), eur, q, tag, us: Object.fromEntries(L.filter(x => x.cat === 'Aktien' && /^[A-Z-]+$/.test(x.y)).map(x => [x.sym, x.y.replace('-', '.')])) };
 }

@@ -13,7 +13,7 @@ TEXT = {'app': 'Ob eine Marke erreicht ist, siehst du hier beim Öffnen. Mitteil
 for f, t in TEXT.items():
     s = open(f'{A}/public/{f}.js').read(); s, n = re.subn(r"window\.Live \? '[^']*' : '[^']*'", lambda m: repr(t), s); assert n == 1, (f, n); open(f'seite/{f}.js', 'w').write(s)
 s = open(f'{A}/public/index.html').read()
-CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://finnhub.io wss://ws.finnhub.io; object-src 'none'; base-uri 'none'; form-action 'none'"
+CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://finnhub.io wss://ws.finnhub.io wss://ws.kraken.com; object-src 'none'; base-uri 'none'; form-action 'none'"
 s = ersetze(s, ('<title>', f'<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="{CSP}"><title>'),
     ('href="/manifest.webmanifest"', 'href="manifest.webmanifest"'), ('rel="icon" href="/', 'rel="icon" href="'), ('rel="apple-touch-icon" href="/', 'rel="apple-touch-icon" href="'),
     ('</style></head>', 'body:not([data-v=daten]) :is(#dk,#zu){display:none}#schloss{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:var(--page);padding:20px}#schloss form{width:min(340px,100%);background:var(--bg);padding:28px;border-radius:10px}#schloss input,#schloss button{width:100%;min-height:46px;font:inherit;font-size:17px}#schloss input{margin:6px 0 14px}#schloss p{min-height:1.5em;margin:12px 0 0;color:var(--down)}</style></head>'),

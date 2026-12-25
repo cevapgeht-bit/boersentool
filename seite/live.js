@@ -4,7 +4,8 @@ window.Live = (() => {
   // Vergleich immer mit dem letzten Schlusskurs vor dem Handelstag. Älteres als der letzte Schlusskurs zählt nicht.
   function of(t) {
     const q = Direkt.von(t.sym, stand) || stand.q[t.sym]; if (!q || t.own || !t.d.length) return null; const last = t.d.at(-1); if (q[1] < last) return null;
-    const ref = q[1] > last ? t.c.at(-1) : t.c.at(-2); if (!(ref > 0)) return null;
+    const ref = q[1] > last ? q[6] || t.c.at(-1) : t.c.at(-2); // q[6]: Schluss des Vortags bei Krypto, die Kursreihe endet am Wochenende früher
+    if (!(ref > 0)) return null;
     const alt = Date.now() / 1000 - q[2], heute = new Date().toDateString() === new Date(q[2] * 1000).toDateString();
     return { p: q[0], d: q[1], ref, o: q[3], h: q[4], l: q[5], when: (heute ? '' : new Date(q[2] * 1000).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' }) + ', ') + zeit(q[2]) + ' Uhr' + (alt > 300 && alt < 1500 ? ', verzögert' : '') };
   }
@@ -22,7 +23,7 @@ window.Live = (() => {
   let gezeigt = 0;
   function neu(x) { stand = x; Direkt.setze(x); pruefen(x.d); zeige(); }
   // Direktkurse: Marktansicht sofort, Tabellen höchstens alle 15 Sekunden, damit beim Tippen und Lesen nichts springt
-  function direkt() { if (!h || document.hidden) return; if (h.ui.view === 'markt') zeige(); else if (Date.now() - gezeigt > 15000) zeige(); }
+  function direkt(neue) { if (!h || document.hidden) return; const m = h.ui.view === 'markt' ? null : h.model(); if (!m) zeige(); else if (Date.now() - gezeigt > 15000 && (neue || []).some(s => m.hold.some(x => x.sym === s) || m.wl.some(x => x.sym === s))) zeige(); }
   function zeige() { if (!h) return; gezeigt = Date.now(); h.reset(); h.nav(); fuss(); if (h.ui.view === 'markt') { h.MK.tick(); day(); } else if (['depot', 'watchlist'].includes(h.ui.view) && !tippt()) { const y = scrollY; h.show(); fuss(); scrollTo(0, y); } }
   let lauf = 0;
   async function day() {
