@@ -16,7 +16,9 @@ const key = s => s.replace(/[^A-Z0-9]/g, '_');
 
 // ---------- Zustand
 const VIEWS = { markt: 'Märkte', news: 'Nachrichten', termine: 'Termine', signale: 'Signale', depot: 'Depot', tagebuch: 'Tagebuch', screener: 'Screener', backtest: 'Backtest', spiel: 'Spielgeld', watchlist: 'Watchlist', risiko: 'Risiko', daten: 'Daten' };
-const ui = { mode: null, view: 'markt', dr: 0, sym: 'DAX', m: { type: 'candle', iv: 'D', rg: 365, ind: { vol: 1, sma50: 1, sma200: 1 }, scale: 0, cat: 'Alle', q: '', cmp: '', draw: null }, f: { cat: 'Aktien' }, nw: { k: 'Alle', mine: 0, de: 0, q: '', n: 40 }, sort: ['y1', -1], bt: { strat: 'sma', fast: 20, slow: 100, low: 30, high: 70, n: 50, cap: 10000, fix: 1, pct: 0.1, sym: '' }, dlg: null };
+// Fünf Bereiche oben, die Unterseiten stehen eine Zeile tiefer. Alte Adressen wie #watchlist gelten weiter
+const GRUPPEN = [['Märkte', ['markt']], ['Nachrichten', ['news']], ['Termine', ['termine']], ['Depot', ['depot', 'watchlist', 'tagebuch', 'risiko', 'daten']], ['Strategien', ['signale', 'spiel', 'backtest', 'screener']]], gruppe = () => GRUPPEN.find(g => g[1].includes(ui.view));
+const ui = { mode: null, view: 'markt', dr: 0, sym: 'DAX', m: { type: 'candle', iv: 'D', rg: 365, ind: { vol: 1, sma50: 1, sma200: 1 }, scale: 0, cat: 'Alle', q: '', cmp: '', draw: null }, f: { cat: 'Aktien' }, nw: { k: 'Alle', mine: 0, de: 0, q: '', n: 20 }, sort: ['y1', -1], bt: { strat: 'sma', fast: 20, slow: 100, low: 30, high: 70, n: 50, cap: 10000, fix: 1, pct: 0.1, sym: '' }, dlg: null };
 const lib = {}; let libSrc = ''; // mitgelieferte Kurse aus kurse.json
 try { ui.m = { ...ui.m, ...JSON.parse(localStorage.getItem('boersentool-ansicht')) }; } catch { }
 let libState = 'load'; const demoDocs = {};
@@ -92,8 +94,8 @@ const mine = () => Object.values(own).some(o => o.k !== 'k'); // die abendliche 
 function loaded() { ready = true; if (!ui.mode) ui.mode = mine() ? 'own' : 'demo'; M = null; show(); }
 function bar() {
   const o = ui.mode === 'own', b = $('mode');
-  $('bartext').textContent = (o ? 'Dein Depot.' : 'Musterdepot mit ausgedachten Käufen, wird nicht gespeichert.') + (libSrc ? ' ' + libSrc : '') + (note && (o || store !== 'local') ? ' ' + note : '') + (o && state() ? ' ' + state() : ''); $('retry').hidden = !(o && failed.size && !open_);
-  b.hidden = !ready || dead; b.textContent = o ? 'Musterdepot ansehen' : mine() ? 'Zu deinem Depot' : 'Eigenes Depot starten';
+  const dep = gruppe()[0] === 'Depot'; $('bartext').textContent = (o ? '' : dep ? 'Musterdepot mit ausgedachten Käufen, wird nicht gespeichert.' : ui.view === 'markt' ? 'Mit Musterdepot.' : '') + (libSrc && (!window.Live || ui.view === 'daten') ? ' ' + libSrc : '') + (note && (o || store !== 'local') ? ' ' + note : '') + (o && state() ? ' ' + state() : ''); $('retry').hidden = !(o && failed.size && !open_);
+  b.hidden = !ready || dead || !dep; b.textContent = o ? 'Musterdepot ansehen' : mine() ? 'Zu deinem Depot' : 'Eigenes Depot starten';
 }
 $('retry').onclick = () => [...failed].forEach(persist);
 $('mode').onclick = () => { ui.mode = ui.mode === 'own' ? 'demo' : 'own'; M = null; show(); };
@@ -203,7 +205,7 @@ const V = {
   daten() {
     const m = model();
     return `<section><div class="row sp"><h2 style="margin:0">Kursdaten</h2><div class="row" style="margin:0"><button class="go" data-a="csv">CSV importieren</button><button data-a="backup">Sicherung speichern</button><button data-a="restore">Sicherung einspielen</button></div></div>
-      ${m.syms.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Titel<th>Branche<th class="n">Kurse<th>Von<th>Bis<th class="n">Letzter Kurs<th></tr></thead><tbody>${m.syms.map(s => { const t = m.T[s]; return `<tr><td>${link(s, t.name)}<small>${esc(s)}</small><td>${esc(t.sector || '–')}<td class="n">${F0.format(t.c.length)}<td>${day(t.d[0])}<td>${day(t.d.at(-1))}<td class="n">${pr(t, t.c.at(-1))}<td class="n"><button class="t" data-a="price" data-v="${esc(s)}">Kurs</button><button class="t" data-a="title" data-v="${esc(s)}">Kennzahlen</button>${docs()['p-' + key(s)] ? `<button class="t" data-a="tdel" data-v="${esc(s)}">${lib[s] ? 'Zurücksetzen' : 'Löschen'}</button>` : ''}</tr>`; }).join('')}</tbody></table></div>` : '<p>Noch keine Kursreihen.</p>'}
+      ${m.syms.length ? `<details class="gl"><summary>Alle ${m.syms.length} Titel ansehen und bearbeiten</summary><div class="scroll"><table class="stack"><thead><tr><th>Titel<th>Branche<th class="n">Kurse<th>Von<th>Bis<th class="n">Letzter Kurs<th></tr></thead><tbody>${m.syms.map(s => { const t = m.T[s]; return `<tr><td>${link(s, t.name)}<small>${esc(s)}</small><td>${esc(t.sector || '–')}<td class="n">${F0.format(t.c.length)}<td>${day(t.d[0])}<td>${day(t.d.at(-1))}<td class="n">${pr(t, t.c.at(-1))}<td class="n"><button class="t" data-a="price" data-v="${esc(s)}">Kurs</button><button class="t" data-a="title" data-v="${esc(s)}">Kennzahlen</button>${docs()['p-' + key(s)] ? `<button class="t" data-a="tdel" data-v="${esc(s)}">${lib[s] ? 'Zurücksetzen' : 'Löschen'}</button>` : ''}</tr>`; }).join('')}</tbody></table></div></details>` : '<p>Noch keine Kursreihen.</p>'}
       </section><section><h2>So kommen Kurse hinein</h2><p>${libSrc ? esc(libSrc) + ' Sie werden werktags am späten Abend aktualisiert. ' : ''}Weitere Titel: Lade bei deiner Bank oder einem Kursportal die historischen Kurse als CSV herunter und importiere sie hier. Die Datei braucht ein Datum und einen Schlusskurs, deutsche und englische Schreibweise werden erkannt. Kurse in Dollar rechnest du vorher in Euro um.</p><p>Die mitgelieferten Kurse sind um Aktiensplits bereinigt. Bei einem Kauf vor einem Split trägst du deshalb die heutige Stückzahl und den umgerechneten Kaufkurs ein.</p><p>Ein neuer Import für denselben Titel ergänzt die Reihe und überschreibt gleiche Tage.</p></section>`;
   }
 };
@@ -280,7 +282,7 @@ const RAW = {
   risiko() { rechne(); const m = model(), r = m.hold.length && C.risk(m.hold, m.T); if (r) chart('c1', { h: 300, d: r.days, fmt: pct, tfmt: pct, inc: [0], lines: [{ name: 'Rückgang', color: 'var(--s1)', area: 1, v: r.dd }], label: 'Rückgang vom Höchststand' }); }
 };
 const TICK = ['DAX', 'SPX', 'NDX', 'EURUSD', 'GOLD', 'BRENT', 'BTC'];
-function nav() { $('tick').innerHTML = TICK.filter(s => model().T[s]).map(s => { const t = model().T[s]; return `<button data-tick="${s}"><span>${esc(t.name.split(/[,/]/)[0].trim() === 'Euro' ? 'EUR/USD' : t.name.split(',')[0])}</span> ${nf(t.dec || 2).format(now(t))} ${sg(MK.chg(t), pct2)}</button>`; }).join(''); const a = model().alarms; $('nav').innerHTML = Object.entries(VIEWS).map(([k, l]) => `<a href="#${k}" ${k === ui.view ? 'aria-current="page"' : ''}>${l}${k === 'watchlist' && a ? `<b aria-label="${a} Marken erreicht">${a}</b>` : ''}</a>`).join(''); const n = $('nav'), a1 = n.querySelector('[aria-current]'); if (a1) n.scrollLeft = a1.offsetLeft - n.offsetLeft - 60; }
+function nav() { $('tick').innerHTML = TICK.filter(s => model().T[s]).map(s => { const t = model().T[s]; return `<button data-tick="${s}"><span>${esc(t.name.split(/[,/]/)[0].trim() === 'Euro' ? 'EUR/USD' : t.name.split(',')[0])}</span> ${nf(t.dec || 2).format(now(t))} ${sg(MK.chg(t), pct2)}</button>`; }).join(''); const a = model().alarms; const g = gruppe(), marke = a ? `<b aria-label="${a} Marken erreicht">${a}</b>` : ''; $('nav').innerHTML = GRUPPEN.map(([l, k]) => `<a href="#${k[0]}" ${k === g[1] ? 'aria-current="page"' : ''}>${l}${l === 'Depot' ? marke : ''}</a>`).join(''); $('sub').innerHTML = g[1].length < 2 ? '' : g[1].map(k => `<a href="#${k}" ${k === ui.view ? 'aria-current="page"' : ''}>${k === 'depot' ? 'Übersicht' : VIEWS[k]}${k === 'watchlist' ? marke : ''}</a>`).join(''); const n = $('nav'), a1 = n.querySelector('[aria-current]'); if (a1) n.scrollLeft = a1.offsetLeft - n.offsetLeft - 60; }
 function label() { for (const c of document.querySelectorAll('.stack td:not([data-l])')) c.dataset.l = c.closest('table').tHead.rows[0].cells[c.cellIndex]?.textContent.replace(/ [↑↓]$/, '') || ''; }
 function part() { RAW[ui.view]?.(); label(); }
 const LOAD = '<div class="empty" role="status"><h2>Kurse werden geladen</h2><p id="ld">Gleich geht es los.</p></div>';
@@ -372,7 +374,7 @@ dlg.onclose = () => ui.dlg = null;
 // ---------- Bedienung
 const PRE = { cheap: { peMax: '15' }, div: { dyMin: '3' }, grow: { grMin: '10' }, low: { rsiMax: '35' }, trend: { trend: 1, y1Min: '0' }, '': {} };
 const ACT = {
-  nk: v => { ui.nw.k = v; ui.nw.n = 40; show(); }, nmore: () => { ui.nw.n += 40; part(); },
+  nk: v => { ui.nw.k = v; ui.nw.n = 20; show(); }, nmore: () => { ui.nw.n += 40; part(); },
   dr: v => { ui.dr = +v; show(); }, open: v => { ui.sym = v; ui.view === 'markt' ? MK.refresh() : location.hash = 'markt'; scrollTo(0, 0); },
   sort: v => { ui.sort = [v, ui.sort[0] === v ? -ui.sort[1] : v === 'name' || v === 'pe' || v === 'rsi' ? 1 : -1]; part(); }, preset: v => { ui.f = { cat: 'Aktien', ...PRE[v] }; show(); },
   tx: v => open('tx', v), csv: v => open('csv', v), price: v => open('price', v), title: v => open('title', v), watch: v => open('watch', v), restore: () => open('restore'),
@@ -389,7 +391,7 @@ $('main').addEventListener('input', e => {
   else if (ui.view === 'spiel') SP.input(e);
   else if (ui.view === 'signale') SI.input(e);
   else if (id.startsWith('k-')) { const k = id.slice(2); RK[k] = v; if (k === 'sym') RK.ein = ''; try { localStorage.setItem('boersentool-risiko', JSON.stringify(RK)); } catch { } if (k === 'sym') { rkFill(); for (const x of ['ein', 'stop', 'ziel']) $('k-' + x).value = RK[x]; } rechne(); }
-  else if (id === 'n-q' || id === 'n-de' || id === 'n-mine') { ui.nw[id.slice(2)] = v; ui.nw.n = 40; part(); }
+  else if (id === 'n-q' || id === 'n-de' || id === 'n-mine') { ui.nw[id.slice(2)] = v; ui.nw.n = 20; part(); }
   else if (id === 'sortby') { ui.sort = [v, ['name', 'pe', 'rsi'].includes(v) ? 1 : -1]; part(); } else if (id.startsWith('f-')) { ui.f[id.slice(2)] = v; part(); }
   else if (id === 'b-sym' || id === 'b-strat') { ui.bt[id.slice(2)] = v; show(); } else if (id.startsWith('b-')) { ui.bt[id.slice(2)] = C.num(v); part(); }
 });
@@ -398,7 +400,7 @@ $('main').addEventListener('input', e => {
 const AI = KI({ esc, zeichne: id => zeichne(id), neu: () => { if (libState === 'load') return; if (ui.view === 'markt') { const t = MK.cur(); if ($('mki') && t) $('mki').innerHTML = kiTitel(t); } else if (ui.view === 'signale') SI.part(); else if (ui.view === 'tagebuch') { const e = $('coach'); if (e) e.innerHTML = TB.coach(); } } });
 const TB = Tagebuch.ui({ $, C, ui, esc, day, sg, pct, pr, dec, field, model, docs, put, toast, symOf, newId, today, ki: AI });
 D.jr = id => TB.dialog(id);
-Object.assign(ACT, { jr: v => open('jr', v), jdel: v => del(v, 'Eintrag gelöscht.'), rkj: () => { const o = rkN(), r = C.size(o); if (!r) return; ui.jpre = { sym: RK.sym, ein: o.ein, stop: o.stop, ziel: o.ziel > o.ein ? o.ziel : null, qty: r.qty }; open('jr'); }, kicoach: () => AI.frag('coach', TB.frage()), kinews: s => AI.frag('news:' + s, FRAGE.news(s)), kizahl: s => AI.frag('zahl:' + s, FRAGE.zahl(s)), kisig: v => AI.frag('sig:' + v, FRAGE.sig(v)) });
+Object.assign(ACT, { sigmehr: () => SI.mehr(), jr: v => open('jr', v), jdel: v => del(v, 'Eintrag gelöscht.'), rkj: () => { const o = rkN(), r = C.size(o); if (!r) return; ui.jpre = { sym: RK.sym, ein: o.ein, stop: o.stop, ziel: o.ziel > o.ein ? o.ziel : null, qty: r.qty }; open('jr'); }, kicoach: () => AI.frag('coach', TB.frage()), kinews: s => AI.frag('news:' + s, FRAGE.news(s)), kizahl: s => AI.frag('zahl:' + s, FRAGE.zahl(s)), kisig: v => AI.frag('sig:' + v, FRAGE.sig(v)) });
 const TK = Termine({ $, C, ui, esc, day, seg, model, docs, put, del, toast, show: () => show(), part: () => part(), ready: () => libState !== 'load' });
 const SI = Signale.ui({ ki: x => kiSig(x), $, C, ui, esc, day, sg, pct, model, docs, put, toast });
 const SP = Spiel.ui({ ready: () => libState !== 'load', $, C, ui, esc, day, sg, pct, F0, F2, chart, legend, model, docs, put, del, toast, today });

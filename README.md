@@ -17,6 +17,10 @@ GitHub holt die Daten mehrmals am Tag, verschlüsselt sie mit einem Passwort und
 
 GitHub startet geplante Läufe oft einige Minuten später. Passiert im Projekt 60 Tage lang nichts, schaltet GitHub sie ab. Dann unter Actions wieder einschalten.
 
+## Live-Kurse für US-Aktien (freiwillig)
+
+Unter Depot → Daten → „Live-Kurse“ lässt sich ein eigener Schlüssel von finnhub.io eintragen. Dann kommen die Kurse der US-Aktien während des US-Handels direkt, solange die Seite offen ist. Der Schlüssel bleibt in diesem Browser und gehört nicht ins Projekt.
+
 ## Gut zu wissen
 - Eigene Einträge liegen nur auf dem Gerät. Unter „Daten“ lässt sich eine Sicherung speichern und wieder einspielen.
 - Neues Passwort: das Secret ändern und den Ablauf neu starten.

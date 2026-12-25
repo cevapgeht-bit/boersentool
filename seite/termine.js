@@ -2,7 +2,7 @@
 const Termine = h => {
   const { $, C, ui, esc, day, model, docs, put, del, toast } = h, LS = 'boersentool-zeitzone';
   let data = null, info = null, far = 0;
-  const st = ui.tk = { k: 'Alle', imp: 0, mine: 0, c: '', q: '', past: 0, n: 50, tz: 'Europe/Berlin', ...ui.tk };
+  const st = ui.tk = { k: 'Alle', imp: 0, mine: 0, c: '', q: '', past: 0, n: 15, tz: 'Europe/Berlin', ...ui.tk };
   try { st.tz = localStorage.getItem(LS) || st.tz; new Intl.DateTimeFormat('de', { timeZone: st.tz }); } catch { st.tz = 'Europe/Berlin'; }
   const here = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const ZN = { 'Europe/Berlin': 'Deutschland', 'Europe/London': 'London', 'America/New_York': 'New York', 'Asia/Tokyo': 'Tokio', 'Asia/Shanghai': 'Peking', 'Europe/Zurich': 'Zürich', UTC: 'UTC' };
@@ -65,11 +65,11 @@ const Termine = h => {
   };
   const by = id => data.find(e => e.id === id), doc = e => ({ k: 'r', id: e.id, h: (who(e) + ': ' + e.h).slice(0, 140), at: at(e) });
   const act = {
-    evk: v => { st.k = v; st.n = 50; h.show(); }, evmore: () => { st.n += 50; refresh(); }, evok: v => put(rid(by(v)), doc(by(v))),
+    evk: v => { st.k = v; st.n = 15; h.show(); }, evmore: () => { st.n += 30; refresh(); }, evok: v => put(rid(by(v)), doc(by(v))),
     evrem(v) { const e = by(v); if (ui.mode !== 'own') return toast('Erinnerungen gibt es nur im eigenen Depot. Oben auf „Eigenes Depot starten“ tippen.'); if (rem(e)) return del(rid(e), 'Erinnerung entfernt.'); put(rid(e), doc(e)); toast('Erinnerung gesetzt.'); },
     async evics(v) { const e = by(v), d = window.claude?.use && await claude.use('downloads'); if (!d) return toast('Der Export geht nur in der Claude-App oder auf claude.ai.'); try { await d.save({ filename: 'termin-' + date(e, 'Europe/Berlin') + '.ics', data: ics(e) }); } catch { toast('Der Termin wurde nicht gespeichert.'); } }
   };
-  const input = e => { const id = e.target.id, k = { 't-q': 'q', 't-c': 'c', 't-tz': 'tz', 't-mine': 'mine', 't-imp': 'imp', 't-past': 'past' }[id]; if (!k) return; st[k] = e.target.type === 'checkbox' ? +e.target.checked : e.target.value; st.n = 50; if (k === 'tz') try { localStorage.setItem(LS, st.tz); } catch { } refresh(); };
+  const input = e => { const id = e.target.id, k = { 't-q': 'q', 't-c': 'c', 't-tz': 'tz', 't-mine': 'mine', 't-imp': 'imp', 't-past': 'past' }[id]; if (!k) return; st[k] = e.target.type === 'checkbox' ? +e.target.checked : e.target.value; st.n = 15; if (k === 'tz') try { localStorage.setItem(LS, st.tz); } catch { } refresh(); };
   fetch('termine.json').then(r => r.json()).then(j => { data = j.items; info = j; }).catch(() => { far = 1; }).then(() => h.ready() && ['termine', 'markt'].includes(ui.view) && h.part());
   return { verdict, left, html, refresh, forSym, act, input, ics, by: id => by(id) };
 };
