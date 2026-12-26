@@ -30,6 +30,7 @@ US-Aktien (freiwillig): Unter Depot → Daten → „Live-Kurse“ lässt sich e
 Unter Depot → Daten → „Kurs-Helfer“ lässt sich ein kleines eigenes Programm bei Cloudflare einrichten (Ordner `helfer`). Es holt jede Minute Kurse, solange die Seite offen ist. Schlüssel und Adresse bleiben in diesem Browser und bei Cloudflare, nicht im Projekt.
 
 ## Gut zu wissen
+- Trade Republic: Unter Depot → „Trade Republic einlesen“ lässt sich der Transaktionsexport (CSV) der App einlesen. Die Datei wird nur im Browser gelesen. Prüfung: `node test/einlesen.js`.
 - Eigene Einträge liegen nur auf dem Gerät. Unter „Daten“ lässt sich eine Sicherung speichern und wieder einspielen.
 - Neues Passwort: das Secret ändern und den Ablauf neu starten.
 - Fällt eine Quelle aus, bleibt der alte Stand stehen und der Lauf wird als fehlgeschlagen angezeigt.

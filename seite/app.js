@@ -51,7 +51,7 @@ function model() {
   const T = {}, tx = [], watch = []; for (const s in lib) T[s] = parsed(lib[s]);
   for (const [id, o] of Object.entries(docs())) if (o.k === 'p') T[o.sym] = withLib(o); else if (o.k === 't') tx.push({ id, ...o }); else if (o.k === 'w') watch.push({ id, ...o });
   const { pos } = C.fifo(tx), syms = Object.keys(T).sort((a, b) => T[a].name.localeCompare(T[b].name, 'de'));
-  const hold = Object.values(pos).filter(p => p.qty > 1e-9).map(p => { const t = T[p.sym], c = t?.c.length ? t.c : null, price = c ? now(t) : p.last; return { ...p, name: t?.name || p.sym, sector: t?.sector || 'Ohne Branche', price, noPrice: !c, d1: c?.length > 1 ? MK.chg(t) : null, val: p.qty * price }; }).sort((a, b) => b.val - a.val);
+  const hold = Object.values(pos).filter(p => p.qty > 1e-9).map(p => { const t = T[p.sym], c = t?.c.length ? t.c : null, price = c ? now(t) : p.last; return { ...p, name: t?.name || tx.find(x => x.sym === p.sym && x.n)?.n || p.sym, sector: t?.sector || 'Ohne Branche', price, noPrice: !c, d1: c?.length > 1 ? MK.chg(t) : null, val: p.qty * price }; }).sort((a, b) => b.val - a.val);
   const val = hold.reduce((s, h) => s + h.val, 0), cost = hold.reduce((s, h) => s + h.cost, 0), P = Object.values(pos);
   const wl = watch.map(w => { const t = T[w.sym], p = t && now(t); return { ...w, name: t?.name || w.sym, t, p, hit: !p ? '' : w.above && p >= w.above ? 'above' : w.below && p <= w.below ? 'below' : '' }; }).sort((a, b) => !!b.hit - !!a.hit || a.name.localeCompare(b.name, 'de'));
   return M = { T, syms, tx, hold, val, cost, real: P.reduce((s, p) => s + p.real, 0), div: P.reduce((s, p) => s + p.div, 0), hist: C.history(tx, T), wl, alarms: wl.filter(w => w.hit).length };
@@ -69,6 +69,12 @@ function persist(id) {
   if (store === 'local') { try { localStorage.setItem('boersentool', JSON.stringify(own)); stamp(); } catch (e) { fail(e); } return bar(); }
   const val = own[id]; open_++; bar(); // je Dokument ein Schreibvorgang nach dem anderen
   queue[id] = (queue[id] || Promise.resolve()).then(() => val ? store.doc(id).set(val) : store.doc(id).delete()).then(() => { failed.delete(id); stamp(); }, e => { failed.add(id); fail(e); }).then(() => { open_--; bar(); });
+}
+// Viele Einträge auf einmal, null löscht. Passt es nicht in den Speicher, bleibt alles beim Alten
+function viele(o) {
+  const vor = own; own = { ...own }; for (const id in o) o[id] ? own[id] = o[id] : delete own[id];
+  if (store === 'local') { try { localStorage.setItem('boersentool', JSON.stringify(own)); stamp(); } catch { own = vor; return false; } return true; }
+  const m = ui.mode; ui.mode = 'own'; for (const id in o) persist(id); ui.mode = m; return true;
 }
 function put(id, o) { docs()[id] = o; persist(id); changed(); }
 function del(id, msg) { const o = docs()[id], m = ui.mode; delete docs()[id]; persist(id); changed(); toast(msg, 'Rückgängig', () => { if (ui.mode === m) put(id, o); }); }
@@ -156,15 +162,15 @@ fetch('nachrichten.json').then(r => r.json()).then(j => { news = j.items.filter(
 const V = {
   depot() {
     const m = model(), h = m.hist;
-    if (!m.tx.length) return `<div class="empty"><h2>Dein Depot ist noch leer</h2><p>Trag deinen ersten Kauf ein. Danach siehst du Wertverlauf, Rendite und Risiko. Der Kurs zum Kaufdatum wird bei bekannten Titeln automatisch eingesetzt.</p><div class="row"><button class="go" data-a="tx">Kauf eintragen</button><button data-a="csv">Kurse importieren</button><button data-a="restore">Sicherung einspielen</button></div></div>`;
+    if (!m.tx.length) return `<div class="empty"><h2>Dein Depot ist noch leer</h2><p>Trag deinen ersten Kauf ein. Danach siehst du Wertverlauf, Rendite und Risiko. Der Kurs zum Kaufdatum wird bei bekannten Titeln automatisch eingesetzt.</p><div class="row"><button class="go" data-a="tx">Kauf eintragen</button><button data-a="tr">Trade Republic einlesen</button><button data-a="csv">Kurse importieren</button><button data-a="restore">Sicherung einspielen</button></div></div>`;
     const sec = {}; m.hold.forEach(x => sec[x.sector] = (sec[x.sector] || 0) + x.val); const S = Object.entries(sec).sort((a, b) => b[1] - a[1]), mx = S[0]?.[1];
     const y = h ? C.at(h.d, (new Date().getFullYear() - 1) + '-12-31') : -1, d1 = m.hold.reduce((s, x) => s + (ok(x.d1) ? x.val - x.val / (1 + x.d1) : 0), 0);
     return `<section class="two"><div><p class="dim" style="margin:0">Depotwert</p><p class="big">${eur(m.val)}</p><p>${sg(d1, eur)} zum vorigen Kurs</p>
       ${h ? `<div class="row">${seg('dr', RNG, ui.dr)}</div>${legend([{ name: 'Depotwert', color: 'var(--s1)' }, { name: 'Netto investiert', color: 'var(--s2)' }])}<div class="ch" id="c1"></div>` : '<p class="dim">Der Verlauf erscheint, sobald Kurse für deine Titel importiert sind.</p>'}</div>
       <div>${dl([['Einstand mit Gebühren', eur(m.cost)], ['Buchgewinn', sg(m.val - m.cost, eur)], ['Realisiert (FIFO)', sg(m.real, eur)], ['Dividenden', sg(m.div, eur)], ['Gewinn insgesamt', sg(m.val - m.cost + m.real + m.div, eur)], ['Rendite seit Beginn', h ? sg(h.r.at(-1) - 1, pct) : '–'], ['Rendite dieses Jahr', h ? sg(h.r.at(-1) / (y >= 0 ? h.r[y] : 1) - 1, pct) : '–']])}<p class="dim" style="margin-top:10px">Rendite zeitgewichtet: Einzahlungen und Entnahmen verzerren sie nicht.</p></div></section>
-      <section><div class="row sp"><h2 style="margin:0">Positionen</h2><button class="go" data-a="tx">Buchung eintragen</button></div>
+      <section><div class="row sp"><h2 style="margin:0">Positionen</h2><div class="row" style="margin:0"><button data-a="tr">Trade Republic einlesen</button><button class="go" data-a="tx">Buchung eintragen</button></div></div>
       <div class="scroll"><table class="stack"><thead><tr><th>Titel<th class="n">Stück<th class="n">Einstand je Stück<th class="n">Kurs<th class="n">Wert<th class="n">Gewinn<th class="n">Anteil</tr></thead><tbody>${m.hold.map(p => `<tr><td>${link(p.sym, p.name)}<td class="n">${Q.format(p.qty)}<td class="n">${eur(p.cost / p.qty)}<td class="n">${eur(p.price)}${p.noPrice ? '<small>letzter Buchungskurs</small>' : ''}<td class="n">${eur(p.val)}<td class="n">${sg(p.val - p.cost, eur)}<small>${sg(p.val / p.cost - 1, pct)}</small><td class="n">${pct(p.val / m.val)}</tr>`).join('')}</tbody></table></div></section>
-      <section class="two"><div><h2>Buchungen</h2><div class="scroll"><table class="stack"><thead><tr><th>Datum<th>Art<th>Titel<th class="n">Stück<th class="n">Kurs/Betrag<th></tr></thead><tbody>${C.sortTx(m.tx).reverse().map(t => `<tr><td>${day(t.date)}<td>${{ buy: 'Kauf', sell: 'Verkauf', div: 'Dividende' }[t.type]}<td>${esc(m.T[t.sym]?.name || t.sym)}<td class="n">${t.type === 'div' ? '' : Q.format(t.qty)}<td class="n">${eur(t.price)}<td class="n"><button class="t" data-a="tx" data-v="${esc(t.id)}">Ändern</button><button class="t" data-a="txdel" data-v="${esc(t.id)}">Löschen</button></tr>`).join('')}</tbody></table></div></div>
+      <section class="two"><div><h2>Buchungen</h2><div class="scroll"><table class="stack"><thead><tr><th>Datum<th>Art<th>Titel<th class="n">Stück<th class="n">Kurs/Betrag<th></tr></thead><tbody>${C.sortTx(m.tx).reverse().map(t => `<tr><td>${day(t.date)}<td>${{ buy: 'Kauf', sell: 'Verkauf', div: 'Dividende' }[t.type]}<td>${esc(m.T[t.sym]?.name || t.n || t.sym)}<td class="n">${t.type === 'div' ? '' : Q.format(t.qty)}<td class="n">${eur(t.price)}<td class="n"><button class="t" data-a="tx" data-v="${esc(t.id)}">Ändern</button><button class="t" data-a="txdel" data-v="${esc(t.id)}">Löschen</button></tr>`).join('')}</tbody></table></div></div>
       <div><h2>Branchen</h2>${S.map(([k, v]) => `<div class="bar"><span>${esc(k)}</span><i style="width:${v / mx * 100}%"></i><span class="n">${pct(v / m.val)}</span></div>`).join('') || '<p class="dim">Keine offenen Positionen.</p>'}</div></section>`;
   },
   news() {
@@ -302,7 +308,7 @@ const D = {
       const type = $('d-type').value, date = $('d-date').value, raw = $('d-sym').value.trim(), qty = type === 'div' ? 0 : C.num($('d-qty').value), price = C.num($('d-price').value), fee = $('d-fee').value.trim() ? C.num($('d-fee').value) : 0;
       if (!date || date > today()) return 'Bitte ein Datum bis heute wählen.'; const sym = symOf(raw); if (!sym) return 'Bitte ein Kürzel oder einen Namen eingeben.';
       if (!inEur(m.T[sym])) return `${m.T[sym].name} lässt sich nicht als Position führen, weil der Kurs nicht in Euro ist. Nimm dafür einen ETF.`; if (type !== 'div' && !(qty > 0)) return 'Bitte eine Stückzahl über 0 eingeben.'; if (!(price > 0)) return 'Bitte einen Betrag über 0 eingeben.'; if (!(fee >= 0)) return 'Bitte die Gebühr prüfen.';
-      const o = { k: 't', date, sym, type, qty, price, fee }, e = C.fifo([...m.tx.filter(x => x.id !== id), o]).err; if (e) return `Am ${day(e.t.date)} würdest du mehr ${m.T[e.t.sym]?.name || e.t.sym} verkaufen, als du hast. Es fehlen ${Q.format(e.missing)} Stück.`;
+      const o = { k: 't', date, sym, type, qty, price, fee, ...(t?.n && t.sym === sym ? { n: t.n } : {}) }, e = C.fifo([...m.tx.filter(x => x.id !== id), o]).err; if (e) return `Am ${day(e.t.date)} würdest du mehr ${m.T[e.t.sym]?.name || e.t.sym} verkaufen, als du hast. Es fehlen ${Q.format(e.missing)} Stück.`;
       put(id || newId('t'), o); toast('Buchung eingetragen.');
     }];
   },
@@ -335,6 +341,15 @@ const D = {
       put('w-' + key(s), { k: 'w', sym: s, above, below }); toast('Watchlist geändert.');
     }];
   },
+  tr() {
+    let r = null; const lies = () => { const t = $('d-csv').value; r = t.trim() ? Einlesen.lies(t, { lib: Object.fromEntries(Object.keys(lib).map(s => [s, parsed(lib[s])])), alt: own, C, heute: today() }) : null; $('d-tr').innerHTML = r && !r.fehler ? Einlesen.bericht(r, { esc, day, eur, Q }) : ''; $('d-err').textContent = r?.fehler || ''; };
+    return ['Trade Republic einlesen', `<p>So bekommst du die Datei: Öffne in der App von Trade Republic die Einstellungen, dann „Kontoauszüge“ und „Transaktionsexport“. Wähle den ganzen Zeitraum und sichere die CSV-Datei.</p><div class="f"><label>Datei auswählen<input type="file" id="d-file" accept=".csv,.txt,text/csv,text/plain,text/comma-separated-values"></label></div><textarea id="d-csv" hidden></textarea><div id="d-tr" aria-live="polite"></div><p class="dim">${store === 'local' ? 'Die Datei verlässt dein Gerät nicht. ' : ''}Übernommen werden nur Käufe, Verkäufe und Ausschüttungen, keine Namen oder Kontonummern.</p>`, () => {
+      if (!ready || libState !== 'ok') return 'Die Kurse werden noch geladen. Bitte einen Moment warten.'; if (dead) return 'Der Speicher ist gerade nicht erreichbar. Bitte die Seite neu öffnen.'; if (!r) return 'Bitte zuerst die Datei auswählen.'; if (r.fehler) return r.fehler;
+      const neu = Object.entries(r.neu), ids = [...neu.map(x => x[0]), ...r.weg]; if (!ids.length) return 'Es gibt nichts Neues zum Einlesen.'; const vor = Object.fromEntries(ids.map(id => [id, own[id]])), art = ui.mode;
+      if (!viele(Object.fromEntries([...neu, ...r.weg.map(id => [id, null])]))) return 'Der Speicher ist voll. Es wurde nichts eingelesen.';
+      ui.mode = 'own'; changed(); toast(`${neu.length === 1 ? '1 Buchung' : neu.length + ' Buchungen'} eingelesen.`, 'Rückgängig', () => { if (!viele(vor)) return; ui.mode = art; changed(); });
+    }, 'Einlesen', () => { $('d-csv').addEventListener('input', lies); }];
+  },
   backup() { return ['Sicherung kopieren', `<p>Kopiere den Text und bewahre ihn als Datei auf.</p><textarea id="d-out" rows="8" readonly>${esc(JSON.stringify(docs()))}</textarea>`, () => { navigator.clipboard.writeText($('d-out').value).then(() => toast('Sicherung kopiert.'), () => toast('Kopieren hat nicht geklappt. Bitte den Text selbst markieren.')); }, 'Kopieren']; },
   restore() { return ['Sicherung einspielen', `<p>Einträge aus der Sicherung kommen dazu. Gleiche Einträge werden ersetzt.</p><div class="f"><label>Datei<input type="file" id="d-file" accept=".json,application/json"></label></div><label>oder Inhalt einfügen<textarea id="d-csv" rows="5"></textarea></label>`, () => {
       let j; try { j = JSON.parse($('d-csv').value); } catch { return 'Das ist keine gültige Sicherung.'; }
@@ -350,7 +365,7 @@ function clean(id, o) {
   if (/^j-\w{1,60}$/.test(id) && o?.k === 'j') return Tagebuch.clean(o);
   if (/^r-\w{1,60}$/.test(id) && o?.k === 'r') return typeof o.id === 'string' && ['string', 'number'].includes(typeof o.at) ? { k: 'r', id: o.id.slice(0, 80), h: String(o.h || '').slice(0, 140), at: o.at } : null;
   if (!/^[ptwz]-[\w]{1,60}$/.test(id) || !o || typeof o.sym !== 'string' || !o.sym) return null; const n = x => ok(x) ? +x : null, sym = o.sym.toUpperCase().slice(0, 40), isD = x => /^\d{4}-\d\d-\d\d$/.test(x);
-  if (o.k === 't') return isD(o.date) && ['buy', 'sell', 'div'].includes(o.type) && +o.price > 0 && (o.type === 'div' || +o.qty > 0) ? { k: 't', date: o.date, sym, type: o.type, qty: +o.qty || 0, price: +o.price, fee: Math.max(0, +o.fee || 0) } : null;
+  if (o.k === 't') return isD(o.date) && ['buy', 'sell', 'div'].includes(o.type) && (+o.price > 0 || o.type === 'sell' && +o.price === 0) && (o.type === 'div' || +o.qty > 0) ? { k: 't', date: o.date, sym, type: o.type, qty: +o.qty || 0, price: +o.price, fee: Math.max(0, +o.fee || 0), ...(o.n ? { n: String(o.n).slice(0, 60) } : {}) } : null;
   if (o.k === 'z') return { k: 'z', sym, v: (Array.isArray(o.v) ? o.v : []).filter(x => Array.isArray(x) && (x.length === 1 && +x[0] > 0 || x.length === 4 && isD(x[0]) && isD(x[2]) && +x[1] > 0 && +x[3] > 0)).slice(0, 100) };
   if (o.k === 'w') return { k: 'w', sym, above: n(o.above), below: n(o.below) };
   if (o.k === 'p') { const u = C.unpack(String(o.s)), r = u.d.map((d, i) => [d, u.c[i]]).filter(x => isD(x[0])).sort((a, b) => a[0] < b[0] ? -1 : 1); return r.length || o.s === '' ? { k: 'p', sym, name: String(o.name || sym).slice(0, 60), sector: String(o.sector || '').slice(0, 40), pe: n(o.pe), dy: n(o.dy), gr: n(o.gr), s: C.pack(r.slice(-5000)) } : null; }
@@ -366,7 +381,7 @@ function open(kind, arg, vals) {
   init?.(); const ty = $('d-type'); if (ty) (ty.onchange = () => { const v = ty.value === 'div'; $('d-qty').parentNode.hidden = v; $('d-price').parentNode.firstChild.data = v ? 'Betrag insgesamt €' : 'Kurs je Stück €'; })();
   const sy = $('d-sym'), dt = $('d-date'); if (kind === 'tx' && !arg) sy.onchange = dt.onchange = () => { const t = model().T[symOf(sy.value.trim())], i = t && inEur(t) ? C.at(t.d, dt.value) : -1; if (i >= 0 && ty.value !== 'div' && (!$('d-price').value || $('d-price').dataset.auto)) { $('d-price').value = dec(t.c[i]); $('d-price').dataset.auto = 1; } };
   if (kind === 'tx') $('d-price').oninput = () => delete $('d-price').dataset.auto;
-  const fi = $('d-file'); if (fi) fi.onchange = async () => { const f = fi.files[0]; if (!f) return; const b = await f.arrayBuffer(); let s = new TextDecoder().decode(b); if (s.includes('\ufffd')) s = new TextDecoder('windows-1252').decode(b); $('d-csv').value = s; $('d-err').textContent = ''; };
+  const fi = $('d-file'); if (fi) fi.onchange = async () => { const f = fi.files[0]; if (!f) return; const b = await f.arrayBuffer(); let s = new TextDecoder().decode(b); if (s.includes('\ufffd')) s = new TextDecoder('windows-1252').decode(b); $('d-csv').value = s; $('d-err').textContent = ''; $('d-csv').dispatchEvent(new Event('input')); };
   dlg.showModal();
 }
 dlg.onclose = () => ui.dlg = null;
@@ -377,7 +392,7 @@ const ACT = {
   nk: v => { ui.nw.k = v; ui.nw.n = 20; show(); }, nmore: () => { ui.nw.n += 40; part(); },
   dr: v => { ui.dr = +v; show(); }, open: v => { ui.sym = v; ui.view === 'markt' ? MK.refresh() : location.hash = 'markt'; scrollTo(0, 0); },
   sort: v => { ui.sort = [v, ui.sort[0] === v ? -ui.sort[1] : v === 'name' || v === 'pe' || v === 'rsi' ? 1 : -1]; part(); }, preset: v => { ui.f = { cat: 'Aktien', ...PRE[v] }; show(); },
-  tx: v => open('tx', v), csv: v => open('csv', v), price: v => open('price', v), title: v => open('title', v), watch: v => open('watch', v), restore: () => open('restore'),
+  tx: v => open('tx', v), csv: v => open('csv', v), price: v => open('price', v), title: v => open('title', v), watch: v => open('watch', v), restore: () => open('restore'), tr: () => open('tr'),
   txdel: v => { if (C.fifo(model().tx.filter(t => t.id !== v)).err) return toast('Dieser Kauf wird für einen späteren Verkauf gebraucht. Lösche zuerst den Verkauf.'); del(v, 'Buchung gelöscht.'); },
   wdel: v => del(v, 'Von der Watchlist gelöscht.'), tdel: v => del('p-' + key(v), lib[v] ? 'Eigene Kurse und Kennzahlen entfernt.' : 'Kursreihe gelöscht.'),
   async backup() { const d = window.claude?.use && await claude.use('downloads'); if (!d) return open('backup'); try { await d.save({ filename: 'boersentool-' + today() + '.json', data: JSON.stringify(docs()) }); } catch { open('backup'); } }

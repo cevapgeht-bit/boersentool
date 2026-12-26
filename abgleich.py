@@ -5,7 +5,7 @@ def ersetze(s, *paare):
     for a, b in paare:
         assert s.count(a) == 1, (s.count(a), a[:80]); s = s.replace(a, b)
     return s
-for f in 'lightweight-charts calc profil reaktion markt spiel termine tagebuch ki'.split(): shutil.copy(f'{A}/public/{f}.js', 'seite/')
+for f in 'lightweight-charts calc profil reaktion markt spiel termine tagebuch ki einlesen'.split(): shutil.copy(f'{A}/public/{f}.js', 'seite/')
 for f in ('icon-192.png', 'icon-512.png'): shutil.copy(f'{A}/public/{f}', 'seite/')
 for f in 'kurse_laden.py nachrichten_laden.py termine_laden.py reaktionen_laden.py bilanzen_laden.py termine_fest.py signale_abend.js isin.json'.split(): shutil.copy(f'{A}/laden/{f}', 'laden/')
 shutil.copy(f'{A}/start/prognose.json', 'laden/')
