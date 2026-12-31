@@ -20,7 +20,7 @@ jobs:
     timeout-minutes: 15
     environment:
       name: github-pages
-      url: ${{ steps.seite.outputs.page_url }}
+      url: ${{ steps.seite.outputs.page_url || steps.seite2.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - id: pages
@@ -34,6 +34,14 @@ jobs:
         with:
           path: fertig
       - id: seite
+        continue-on-error: true # GitHub findet die hochgeladenen Dateien manchmal nicht sofort
+        uses: actions/deploy-pages@v4
+      - name: Kurz warten
+        if: steps.seite.outcome == 'failure'
+        run: sleep 30
+      - id: seite2
+        name: Zweiter Versuch
+        if: steps.seite.outcome == 'failure'
         uses: actions/deploy-pages@v4
       - name: Fehler melden
         run: if [ -f fehler.txt ]; then cat fehler.txt; exit 1; fi
